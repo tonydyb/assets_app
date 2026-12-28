@@ -1,0 +1,2 @@
+- [x] Share latest-snapshot valuation and update dashboard presentation.
+- [x] Verify mixed currencies, large snapshots, missing rates and zero amounts in Electron.

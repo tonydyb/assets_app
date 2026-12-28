@@ -179,7 +179,7 @@
   align-items: center;
   background:
     radial-gradient(circle at center, #fff 0 44%, transparent 45%),
-    conic-gradient(#0b1c30 0 42%, #006c49 42% 70%, #cba72f 70% 85%, #76777d 85% 95%, #c6c6cd 95% 100%);
+    var(--ring-fill);
   border-radius: 999px;
   display: flex;
   flex-direction: column;
@@ -227,7 +227,6 @@
 }
 
 .allocation-row i {
-  background: var(--am-success);
   border-radius: 999px;
   display: inline-block;
   height: 8px;

@@ -1,6 +1,6 @@
 (function () {
   const AM = (window.AssetManager = window.AssetManager || {});
-  const { useEffect, useMemo, useRef, useState } = React;
+  const { useEffect, useMemo, useState } = React;
   const {
     SUPPORTED_CURRENCIES, buildRateIndex, convertAmount, formatAmount,
     toNumber, translate, useAppLanguage
@@ -12,9 +12,9 @@
     const [rates, setRates] = useState([]);
     const t = (key) => translate(language, key);
 
-    const conversionMeta = useMemo(() => {
+    const valuation = useMemo(() => {
       const rateIndex = buildRateIndex(rates);
-      const missingPairs = new Set();
+      const totals = new Map();
       let excludedCount = 0;
       let total = 0;
       rows.forEach((a) => {
@@ -22,19 +22,30 @@
         const from = String(a.currency || '').toUpperCase();
         const converted = convertAmount(amount, from, displayCurrency, rateIndex);
         if (converted === null) {
-          if (from && displayCurrency && from !== displayCurrency) {
-            missingPairs.add(`${from}->${displayCurrency}`);
-          }
           excludedCount += 1;
           return;
         }
         total += converted;
+        const key = a.type_id;
+        const group = totals.get(key) || { name: a.type, value: 0 };
+        group.value += converted;
+        totals.set(key, group);
       });
-      return {
-        total: Math.round(total),
-        excludedCount,
-        missingPairs: Array.from(missingPairs),
-      };
+      const groups = [...totals.values()].sort((a, b) => b.value - a.value);
+      if (groups.length > 6) {
+        const rest = groups.splice(5);
+        groups.push({ other: true, value: rest.reduce((sum, g) => sum + g.value, 0) });
+      }
+      const colors = ['#0b1c30', '#006c49', '#cba72f', '#76777d', '#949eb8', '#99654c'];
+      let end = 0;
+      const segments = total <= 0 ? [] : groups.map((group, index) => {
+        const share = group.value / total * 100;
+        const start = end;
+        end = index === groups.length - 1 ? 100 : start + share;
+        const color = colors[index];
+        return { ...group, color, percent: Math.round(share), stop: `${color} ${start}% ${end}%` };
+      });
+      return { total, excludedCount, segments };
     }, [rows, displayCurrency, rates]);
 
     const currencySymbol = {
@@ -43,21 +54,6 @@
       USD: '$',
     };
     const latestSnapshotDate = rows[0] && rows[0].date ? rows[0].date : '-';
-    const allocation = useMemo(() => {
-      const totals = {};
-      rows.forEach((row) => {
-        const key = row.type || t('type');
-        totals[key] = (totals[key] || 0) + toNumber(row.amount, 0);
-      });
-      const sum = Object.values(totals).reduce((acc, value) => acc + value, 0);
-      return Object.entries(totals)
-        .map(([name, value]) => ({
-          name,
-          percent: sum > 0 ? Math.round((value / sum) * 100) : 0,
-        }))
-        .sort((a, b) => b.percent - a.percent)
-        .slice(0, 6);
-    }, [rows, t]);
 
     useEffect(() => {
       (async () => {
@@ -73,7 +69,7 @@
             : 'USD';
         const usedDisplayCurrency = SUPPORTED_CURRENCIES.includes(disp) ? disp : 'USD';
 
-        setRows(assets.slice(0, 10));
+        setRows(assets);
         setLanguage(lang);
         setDisplayCurrency(usedDisplayCurrency);
         setRates(exchangeRates || []);
@@ -86,8 +82,8 @@
           <div className="eyebrow">{t('totalAsset')}</div>
           <div className="hero-total">
             <span id="totalAsset">
-              {`${currencySymbol[displayCurrency] || ''}${conversionMeta.total.toLocaleString()}`}
-              {conversionMeta.missingPairs.length > 0 ? ` (${t('partial')})` : ''}
+              {`${currencySymbol[displayCurrency] || ''}${Math.round(valuation.total).toLocaleString()}`}
+              {valuation.excludedCount > 0 ? ` (${t('partial')})` : ''}
             </span>
             <span className="hero-currency">{displayCurrency}</span>
           </div>
@@ -110,7 +106,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {rows.slice(0, 10).map((r) => (
                       <tr key={r.id || `${r.date}-${r.type_id}-${r.currency}`}>
                         <td><span className="type-pill">{r.type || ''}</span></td>
                         <td>{formatAmount(r.amount || 0)}</td>
@@ -145,14 +141,17 @@
               <h2>{t('assetAllocation')}</h2>
             </div>
             <div className="allocation-preview">
-              <div className="allocation-ring">
+              {valuation.excludedCount > 0 && <p>{t('partialAllocation')}</p>}
+              {valuation.segments.length > 0 ? <div className="allocation-ring" style={{
+                '--ring-fill': `conic-gradient(${valuation.segments.map(item => item.stop).join(', ')})`,
+              }}>
                 <span>{t('total')}</span>
                 <strong>100%</strong>
-              </div>
+              </div> : <p>{t('emptyAllocation')}</p>}
               <div className="allocation-list">
-                {allocation.map((item, index) => (
+                {valuation.segments.map((item, index) => (
                   <div key={`${item.name}-${index}`} className="allocation-row">
-                    <span><i />{item.name}</span>
+                    <span><i style={{ backgroundColor: item.color }} />{item.other ? t('allocationOthers') : item.name || t('type')}</span>
                     <strong>{item.percent}%</strong>
                   </div>
                 ))}

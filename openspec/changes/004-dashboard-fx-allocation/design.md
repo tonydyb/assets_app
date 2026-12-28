@@ -1,0 +1,1 @@
+Aggregate every row returned by getLatestAssets using its currency and the existing direct/inverse FX lookup. Keep unrounded amounts through aggregation, rank groups by converted value and render the ring and legend from the same segments. Keep the breakdown table preview independent of the calculation.
