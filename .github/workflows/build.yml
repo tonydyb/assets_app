@@ -14,6 +14,7 @@ jobs:
     env:
       github_token: ${{ secrets.github_token }}
       GH_TOKEN: ${{ secrets.github_token }}
+      EP_DRAFT: 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +39,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify tag matches the package version
+        shell: bash
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match $expected"
+            exit 1
+          fi
+
       - name: Build mac installer
         if: matrix.platform == 'mac'
         run: npx electron-builder@24.13.3 --mac dmg
@@ -57,3 +67,28 @@ jobs:
           name: electron-build-output-${{ matrix.platform }}
           path: dist/
           if-no-files-found: warn
+
+  publish:
+    name: Publish release as Latest
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify installers and publish the tag's draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,assets)
+          jq -e --arg tag "$GITHUB_REF_NAME" '.tagName == $tag' <<< "$release" >/dev/null
+          if jq -e '.isDraft == false' <<< "$release" >/dev/null; then
+            echo "Release already published; leaving it unchanged."
+            exit 0
+          fi
+          for ext in .dmg .exe .AppImage; do
+            if ! jq -e --arg ext "$ext" 'any(.assets[]; .state == "uploaded" and .size > 0 and (.name | endswith($ext)))' <<< "$release" >/dev/null; then
+              echo "::error::Missing completed $ext upload on $GITHUB_REF_NAME; leaving release in draft."
+              exit 1
+            fi
+          done
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
