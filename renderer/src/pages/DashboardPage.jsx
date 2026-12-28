@@ -32,18 +32,14 @@
         totals.set(key, group);
       });
       const groups = [...totals.values()].sort((a, b) => b.value - a.value);
-      if (groups.length > 6) {
-        const rest = groups.splice(5);
-        groups.push({ other: true, value: rest.reduce((sum, g) => sum + g.value, 0) });
-      }
       const colors = ['#0b1c30', '#006c49', '#cba72f', '#76777d', '#949eb8', '#99654c'];
       let end = 0;
       const segments = total <= 0 ? [] : groups.map((group, index) => {
         const share = group.value / total * 100;
         const start = end;
         end = index === groups.length - 1 ? 100 : start + share;
-        const color = colors[index];
-        return { ...group, color, percent: Math.round(share), stop: `${color} ${start}% ${end}%` };
+        const color = colors[index] || `hsl(${(index * 137.508) % 360}, 55%, 42%)`;
+        return { ...group, color, percent: share > 0 && share < 0.01 ? '<0.01' : Number(share.toFixed(2)), stop: `${color} ${start}% ${end}%` };
       });
       return { total, excludedCount, segments };
     }, [rows, displayCurrency, rates]);
@@ -151,7 +147,7 @@
               <div className="allocation-list">
                 {valuation.segments.map((item, index) => (
                   <div key={`${item.name}-${index}`} className="allocation-row">
-                    <span><i style={{ backgroundColor: item.color }} />{item.other ? t('allocationOthers') : item.name || t('type')}</span>
+                    <span><i style={{ backgroundColor: item.color }} />{item.name || t('type')}</span>
                     <strong>{item.percent}%</strong>
                   </div>
                 ))}

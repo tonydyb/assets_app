@@ -12,12 +12,16 @@ The dashboard SHALL use all assets on the latest snapshot date, convert each row
 - **THEN** exclude it from both calculations and identify partial coverage.
 
 ### Requirement: Data-driven allocation
-The ring and legend SHALL share ordered segments and colors, showing the top five plus Others when there are more than six types.
+The ring and legend SHALL share ordered segments and colors, showing every convertible type separately in descending converted value, with no automatic Others category.
 
 #### Scenario: Large snapshot
 - **WHEN** a snapshot exceeds ten rows or six types
-- **THEN** all convertible rows contribute to the total and no share is dropped.
+- **THEN** all convertible rows contribute to the total and every distinct convertible type has its own legend entry and corresponding ring segment.
 
 #### Scenario: Empty or zero total
 - **WHEN** there is no positive converted total
 - **THEN** do not display a full ring or 100% label.
+
+#### Scenario: Small holdings
+- **WHEN** the legend displays a positive share below 0.01%
+- **THEN** show <0.01% rather than 0%; otherwise display at most two decimals without trailing zeros. Ring geometry uses unrounded shares.

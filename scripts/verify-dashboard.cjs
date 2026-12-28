@@ -31,6 +31,7 @@ async function verify() {
           date: document.querySelector('.info-card strong')?.textContent,
           shares: Array.from(document.querySelectorAll('.allocation-row strong'), x => x.textContent),
           names: Array.from(document.querySelectorAll('.allocation-row span'), x => x.textContent),
+          colors: Array.from(document.querySelectorAll('.allocation-row i'), x => getComputedStyle(x).backgroundColor),
           ring: ring && getComputedStyle(ring).backgroundImage,
           text: document.querySelector('.allocation-preview')?.textContent
         };
@@ -41,7 +42,11 @@ async function verify() {
     assert.equal(state.date, date);
     assert.equal(state.total, total);
     assert.deepEqual(state.shares, shares);
-    if (shares.length) assert.match(state.ring, /conic-gradient/);
+    if (shares.length) {
+      assert.match(state.ring, /conic-gradient/);
+      assert.equal(new Set(state.colors).size, shares.length);
+      for (const color of state.colors) assert.ok(state.ring.includes(color), state.ring);
+    }
     else assert.equal(state.ring, null);
     if (extra.text) assert.ok(state.text.includes(extra.text));
     if (extra.names) assert.deepEqual(state.names, extra.names);
@@ -69,8 +74,13 @@ async function verify() {
   await check('¥200 (partial)', shares, { text: 'Only assets with available exchange rates' });
   date = '2099-01-02';
   for (let i = 1; i <= 7; i++) add(typeId('T' + i), i, 'CNY');
-  await check('¥28', ['25%', '21%', '18%', '14%', '11%', '11%'], { text: 'Others' });
+  await check('¥28', ['25%', '21.43%', '17.86%', '14.29%', '10.71%', '7.14%', '3.57%'], { names: ['T7', 'T6', 'T5', 'T4', 'T3', 'T2', 'T1'] });
   date = '2099-01-03';
+  add(typeId('Large'), 99989, 'CNY');
+  const small = Array.from({ length: 11 }, (_, i) => 'Small' + i);
+  for (const name of small) add(typeId(name), 1, 'CNY');
+  await check('¥100,000', ['99.99%', ...small.map(() => '<0.01%')], { names: ['Large', ...small] });
+  date = '2099-01-04';
   add(jp, 0, 'JPY');
   await check('¥0', [], { text: 'No allocatable value' });
   db.prepare('DELETE FROM assets').run();

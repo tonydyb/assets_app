@@ -6,3 +6,5 @@ Use one converted latest snapshot for the headline, ring and legend. Show partia
 
 ## Impact
 Dashboard renderer and translations only; no database or IPC migration.
+
+List every convertible asset type separately, including small holdings; do not cap the legend or aggregate a tail category.
